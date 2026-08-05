@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'package:supabase_flutter/supabase_flutter.dart';
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -9,23 +9,36 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final TextEditingController _emailController = TextEditingController();
+  String? _messageErreur;
 
   bool _isLoading = false;
 
   Future<void> _resetPassword() async {
-    setState(() => _isLoading = true);
-    await Future.delayed(const Duration(seconds: 2));
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Lien de réinitialisation envoyé."),
-          backgroundColor: Colors.green,
-        ),
+    setState(() {
+      _isLoading = true;
+      _messageErreur = null;
+    });
+    try {
+      await Supabase.instance.client.auth.resetPasswordForEmail (
+        _emailController.text.trim(),
+        redirectTo: 'io.supabase.flutter://reset-callback/',
       );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Lien de reinitialisation envoyé ! Vérifier votre boite mail"),
+            backgroundColor: Colors.green,
+          ),
+        );
+        Navigator.pop(context);
+      }
+    } on AuthException catch (error) {
+        setState(() => _messageErreur = "Adresse email invalide.");
+    }catch (error) {
+        setState(() => _messageErreur = "Erreur de connexion au reseau.");
+    }finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-
-    setState(() => _isLoading = false);
   }
 
   @override
@@ -140,8 +153,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 30),
-
+                      if (_messageErreur != null) ...[
+                        const SizedBox(height: 12),
+                        Center(
+                          child: Text( 
+                            _messageErreur!,
+                            style: const TextStyle(
+                              color: Colors.redAccent,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 24),
                       Container(
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(

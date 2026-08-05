@@ -12,7 +12,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _telephoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-
+  String _monnaieSelectionnee = 'XAF';
+  final _monnaiePersoController = TextEditingController();
+  bool _afficherChampSaisieLibre = false;
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
   bool _obscurePassword = true;
@@ -20,14 +22,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
     try {
-      await Supabase.instance.client.auth.signUp(
-        email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
-        data: {
-          'nom_complet': _nomController.text.trim(),
-          'telephone': _telephoneController.text.trim(),
-        },
-      );
+final response = await Supabase.instance.client.auth.signUp(
+  email: _emailController.text.trim(),
+  password: _passwordController.text.trim(),
+  data: {
+    'full_name': _nomController.text.trim(),
+    'phone': _telephoneController.text.trim(),
+  },
+);
+
+final user = response.user;
+
+if (user != null) {
+  await Supabase.instance.client.from('profiles').insert({
+    'id': user.id,
+    'full_name': _nomController.text.trim(),
+    'phone': _telephoneController.text.trim(),
+    'currency': _afficherChampSaisieLibre
+        ? _monnaiePersoController.text.trim()
+        : _monnaieSelectionnee,
+  });
+}
       if(mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Inscription réussie ! Vérifiez votre boite mail.')),
@@ -158,6 +173,58 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       validator: (val) => val == null || val.length < 6 ? 'Le mot de passe doit contenir au moins 6 caracteres': null,
 
                     ),
+                    // 5. Sélection de la Monnaie (Mixte : Liste + Saisie libre)
+                    const Text('Devise / Monnaie', style: TextStyle(fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: _monnaieSelectionnee,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.monetization_on_outlined, size: 20),
+                        filled: true,
+                        fillColor: const Color(0xFFF9FAFB),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Colors.black12),
+                        ),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'XOF', child: Text('Franc CFA (XOF)')),
+                        DropdownMenuItem(value: 'XAF', child: Text('Franc CFA (XAF)')),
+                        DropdownMenuItem(value: 'GNF', child: Text('Franc Guinéen (GNF)')),
+                        DropdownMenuItem(value: 'EUR', child: Text('Euro (€)')),
+                        DropdownMenuItem(value: 'USD', child: Text('Dollar (\$)')),
+                        DropdownMenuItem(value: 'AUTRE', child: Text(' Autre (Saisir manuellement)')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() {
+                            _monnaieSelectionnee = val;
+                            // Si l'utilisateur choisit "AUTRE", on active l'affichage du champ texte
+                            _afficherChampSaisieLibre = (val == 'AUTRE');
+                          });
+                        }
+                      },
+                    ),
+
+                    // Champ de texte dynamique qui apparaît UNIQUEMENT si "Autre" est sélectionné
+                    if (_afficherChampSaisieLibre) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _monnaiePersoController,
+                        decoration: InputDecoration(
+                          hintText: 'Entrez le symbole ou code (Ex: CAD, Dirham...)',
+                          prefixIcon: const Icon(Icons.edit_note, size: 20),
+                          filled: true,
+                          fillColor: const Color(0xFFF9FAFB),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color:   Colors.black12),
+                          ),
+                        ),
+                        validator: (val) => val == null || val.trim().isEmpty ? 'Veuillez saisir votre devise' : null,
+                      ),
+                    ],
+                    const SizedBox(height: 32),
                     const SizedBox(height: 20),
                     const Text('Numero de telephone', style: TextStyle(fontWeight: FontWeight.w500)),
                     const SizedBox(height: 8),

@@ -33,9 +33,19 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     }on AuthException catch (error) {
       if(mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message), backgroundColor: Colors.red),
-        );
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+         ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Erreur de connexion',
+              textAlign: TextAlign.center,
+            ),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            width: 250,
+            duration: const Duration(seconds: 8),
+          ),
+         );
       }
     }catch (e) {
         if (mounted) {
@@ -52,6 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
    @override
     void dispose() {
       _emailController.dispose();
+      
       _passwordController.dispose();
       super.dispose();
     }
