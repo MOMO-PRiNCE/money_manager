@@ -12,7 +12,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
   final SupabaseClient _supabase = Supabase.instance.client;
   
   // Onglet de filtrage actif ('tout', 'revenu', ou 'depense')
-  String _selectedFilter = 'tout'; 
+  String _selectedFilter = 'all'; 
   
   // Contrôleur et variable pour piloter la barre de recherche textuelle
   final TextEditingController _searchController = TextEditingController();
@@ -28,7 +28,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
         .eq('user_id', userId ?? '');
 
     // Filtre Supabase selon l'onglet cliqué
-    if (_selectedFilter != 'tout') {
+    if (_selectedFilter != 'all') {
       query = query.eq('type', _selectedFilter);
     }
 
@@ -108,11 +108,11 @@ class _TransactionScreenState extends State<TransactionScreen> {
               // --- ONGLETS FILTRES (Tout, Revenus, Dépenses) ---
               Row(
                 children: [
-                  _buildFilterTab('Tout', 'tout'),
+                  _buildFilterTab('Tout', 'all'),
                   const SizedBox(width: 8),
-                  _buildFilterTab('Revenus', 'revenu'),
+                  _buildFilterTab('Revenus', 'income'),
                   const SizedBox(width: 8),
-                  _buildFilterTab('Dépenses', 'depense'),
+                  _buildFilterTab('Dépenses', 'expense'),
                 ],
               ),
               const SizedBox(height: 24),
@@ -131,7 +131,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                     // Applique le filtrage de la barre de recherche textuelle en local
                     if (_searchQuery.isNotEmpty) {
                       list = list.where((t) {
-                        final titre = t['titre']?.toString().toLowerCase() ?? '';
+                        final titre = t['description']?.toString().toLowerCase() ?? '';
                         return titre.contains(_searchQuery);
                       }).toList();
                     }
@@ -145,7 +145,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                     // Calcul de la somme totale dynamique des lignes affichées
                     double sommeTotaleCalculee = 0;
                     for (final t in list) {
-                      final m = double.tryParse(t['montant']?.toString() ?? '0') ?? 0.0;
+                      final m = double.tryParse(t['amount']?.toString() ?? '0') ?? 0.0;
                       sommeTotaleCalculee += m;
                     }
 
@@ -157,16 +157,16 @@ class _TransactionScreenState extends State<TransactionScreen> {
                             itemCount: list.length,
                             itemBuilder: (context, index) {
                               final t = list[index];
-                              final titre = t['titre'] ?? t['description'] ?? 'Transaction';
+                              final titre = t['description'] ?? 'Transaction';
                               final type = t['type']?.toString().toLowerCase();
-                              final montant = double.tryParse(t['montant']?.toString() ?? '0') ?? 0.0;
+                              final montant = double.tryParse(t['amount']?.toString() ?? '0') ?? 0.0;
                               final dateRaw = t['date']?.toString() ?? '';
                               
                               final categoryData = t['categories'] as Map<String, dynamic>?;
-                              final String nomCategorie = categoryData?['nom'] ?? 'Général';
+                              final String nomCategorie = categoryData?['name'] ?? 'Général';
                               final String textIcone = categoryData?['icon'] ?? '';
 
-                              final isRevenu = type == 'revenu';
+                              final isRevenu = type == 'income';
                               final colorMontant = isRevenu ? Colors.green : Colors.red;
                               final prefix = isRevenu ? '+' : '-';
 
@@ -218,11 +218,11 @@ class _TransactionScreenState extends State<TransactionScreen> {
                                 style: const TextStyle(color: Colors.black54, fontWeight: FontWeight.w500, fontSize: 14),
                               ),
                               Text(
-                                '${_selectedFilter == 'depense' ? '-' : _selectedFilter == 'revenu' ? '+' : ''}${sommeTotaleCalculee.toInt()} $monnaie',
+                                '${_selectedFilter == 'expense' ? '-' : _selectedFilter == 'income' ? '+' : ''}${sommeTotaleCalculee.toInt()} $monnaie',
                                 style: TextStyle(
-                                  color: _selectedFilter == 'depense' 
+                                  color: _selectedFilter == 'expense' 
                                   ? Colors.red 
-                                  : _selectedFilter == 'revenu' 
+                                  : _selectedFilter == 'income' 
                                   ? Colors.green 
                                   : const Color(0xFF0F172A),
                                   fontWeight: FontWeight.bold,
@@ -274,11 +274,11 @@ class _TransactionScreenState extends State<TransactionScreen> {
   /// Ouvre l'interface popup du détail de la transaction au clic (Maquette 2)
   void _ouvrirDetailTransaction(Map<String, dynamic> transaction, String nomCategorie, String monnaie) {
     final type = transaction['type']?.toString().toLowerCase();
-    final isRevenu = type == 'revenu';
+    final isRevenu = type == 'income';
     final cardColor = isRevenu ? const Color(0xFF10B981) : const Color(0xFFEF4444);
     
-    final titre = transaction['titre'] ?? 'Transaction';
-    final montant = double.tryParse(transaction['montant']?.toString() ?? '0') ?? 0.0;
+    final titre = transaction['description'] ?? 'Transaction';
+    final montant = double.tryParse(transaction['amount']?.toString() ?? '0') ?? 0.0;
     final dateRaw = transaction['date']?.toString() ?? '';
 
     showModalBottomSheet(

@@ -56,20 +56,20 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     const bleuMaquette = Color(0xFF3B82F6);
-    const bleuArrierePlanWeb = Color(0xFF1E293B);
+    // Fond bleu clair pour l'arrière-plan
+    const fondBleu = Color(0xFFB8D4F0);
 
     return Scaffold(
-      backgroundColor: bleuArrierePlanWeb, 
+      backgroundColor: fondBleu,
       body: SafeArea(
         child: Center(
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 420), 
-            color: const Color(0xFFF8FAFC),
+            constraints: const BoxConstraints(maxWidth: 420),
+            color: fondBleu,
             child: Scaffold(
               backgroundColor: Colors.transparent,
-              body: _pages[_currentIndex], 
+              body: _pages[_currentIndex],
               
-              // --- BOUTON CENTRAL FLOATING "+" ---
               floatingActionButton: FloatingActionButton(
                 onPressed: () => _afficherFormulaireAjoutCategorie(context),
                 backgroundColor: bleuMaquette,
@@ -78,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
               
-              // --- BARRE DE NAVIGATION INFÉRIEURE UNIFIÉE ---
+              // --- BARRE DE NAVIGATION INFÉRIEURE UNIFIÉE AVEC NOMS ---
               bottomNavigationBar: BottomAppBar(
                 shape: const CircularNotchedRectangle(),
                 notchMargin: 8.0,
@@ -86,23 +86,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    IconButton(
-                      icon: Icon(Icons.home, color: _currentIndex == 0 ? bleuMaquette : Colors.black38),
-                      onPressed: () => setState(() => _currentIndex = 0),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.account_balance_wallet, color: _currentIndex == 1 ? bleuMaquette : Colors.black38),
-                      onPressed: () => setState(() => _currentIndex = 1),
-                    ),
-                    const SizedBox(width: 40), 
-                    IconButton(
-                      icon: Icon(Icons.bar_chart, color: _currentIndex == 2 ? bleuMaquette : Colors.black38),
-                      onPressed: () => setState(() => _currentIndex = 2),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.person, color: _currentIndex == 3 ? bleuMaquette : Colors.black38),
-                      onPressed: () => setState(() => _currentIndex = 3),
-                    ),
+                    _buildNavItem(Icons.home, 'Accueil', 0),
+                    _buildNavItem(Icons.account_balance_wallet, 'Transactions', 1),
+                    const SizedBox(width: 40),
+                    _buildNavItem(Icons.bar_chart, 'Stats', 2),
+                    _buildNavItem(Icons.person, 'Profil', 3),
                   ],
                 ),
               ),
@@ -113,8 +101,36 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildNavItem(IconData icon, String label, int index) {
+    const bleuMaquette = Color(0xFF3B82F6);
+    final isSelected = _currentIndex == index;
+    
+    return InkWell(
+      onTap: () => setState(() => _currentIndex = index),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon, 
+            color: isSelected ? bleuMaquette : Colors.black38,
+            size: 24,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? bleuMaquette : Colors.black38,
+              fontSize: 11,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ===========================================================================
-  // --- ONTLET INTERNE 0 : VUE COMPLÈTE DE L'ACCUEIL FINANCIER DYNAMIQUE ---
+  // --- ONGLET INTERNE 0 : VUE COMPLÈTE DE L'ACCUEIL FINANCIER DYNAMIQUE ---
   // ===========================================================================
   Widget _buildContenuAccueilPrincipal() {
     final user = _supabase.auth.currentUser;
@@ -132,12 +148,11 @@ class _HomeScreenState extends State<HomeScreen> {
         double totalRevenus = 0;
         double totalDepenses = 0;
         
-        // Calculatrice dynamique en direct de votre solde
         for (final t in transactions) {
           final type = t['type']?.toString().toLowerCase();
-          final montant = double.tryParse(t['montant']?.toString() ?? '0') ?? 0.0;
-          if (type == 'revenu') totalRevenus += montant;
-          if (type == 'depense') totalDepenses += montant;
+          final montant = double.tryParse(t['amount']?.toString() ?? '0') ?? 0.0;
+          if (type == 'income') totalRevenus += montant;
+          if (type == 'expense') totalDepenses += montant;
         }
         double soldeActuel = totalRevenus - totalDepenses;
 
@@ -145,174 +160,185 @@ class _HomeScreenState extends State<HomeScreen> {
           onRefresh: () async => setState(() {}),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // --- EN-TÊTE : Bonjour Utilisateur ---
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Bonjour 👋', style: TextStyle(fontSize: 16, color: Colors.black54)),
-                        Text(fullName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        IconButton(icon: const Icon(Icons.notifications_none_outlined), onPressed: () {}),
-                        IconButton(
-                          icon: const Icon(Icons.logout, color: Colors.redAccent),
-                          onPressed: () async {
-                            await _supabase.auth.signOut();
-                            if (context.mounted) {
-                              Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const LoginScreen()));
-                            }
-                          },
-                        ),
-                      ],
-                    )
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                // --- CARTE BLEUE DU SOLDE ---
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    borderRadius: BorderRadius.circular(24),
+            padding: const EdgeInsets.all(16.0),
+            child: Container(
+              padding: const EdgeInsets.all(16.0),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // --- EN-TÊTE : Bonjour Utilisateur ---
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('SOLDE ACTUEL', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1)),
-                      const SizedBox(height: 8),
-                      Text('${soldeActuel.toInt()} $monnaie', style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildSoldeInfo('Revenus', '${totalRevenus.toInt()} $monnaie', Colors.greenAccent, Icons.arrow_upward),
-                          _buildSoldeInfo('Dépenses', '${totalDepenses.toInt()} $monnaie', Colors.redAccent, Icons.arrow_downward),
+                          const Text('Bonjour 👋', style: TextStyle(fontSize: 16, color: Colors.black54)),
+                          Text(fullName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          IconButton(icon: const Icon(Icons.notifications_none_outlined), onPressed: () {}),
+                          IconButton(
+                            icon: const Icon(Icons.logout, color: Colors.redAccent),
+                            onPressed: () async {
+                              await _supabase.auth.signOut();
+                              if (context.mounted) {
+                                Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const LoginScreen()));
+                              }
+                            },
+                          ),
                         ],
                       )
                     ],
                   ),
-                ),
-                const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
-                // --- LES 4 BOUTONS D'ACTION RAPIDE ---
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _buildActionButton('Revenu', Icons.arrow_upward, Colors.green),
-                    _buildActionButton('Dépense', Icons.arrow_downward, Colors.red),
-                    _buildActionButton('Budget', Icons.account_balance_wallet, Colors.orange),
-                    _buildActionButton('Objectif', Icons.track_changes, Colors.purple),
-                  ],
-                ),
-                const SizedBox(height: 32),
+                  // --- CARTE BLEUE DU SOLDE ---
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('SOLDE ACTUEL', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1)),
+                        const SizedBox(height: 6),
+                        Text('${soldeActuel.toInt()} $monnaie', style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 20),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _buildSoldeInfo('Revenus', '${totalRevenus.toInt()} $monnaie', Colors.greenAccent, Icons.arrow_upward),
+                            _buildSoldeInfo('Dépenses', '${totalDepenses.toInt()} $monnaie', Colors.redAccent, Icons.arrow_downward),
+                          ],
+                        )
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
-                // --- SECTION : BUDGET DU MOIS ---
-                _buildSectionHeader('Budget du mois'),
-                const SizedBox(height: 16),
-                FutureBuilder<List<Map<String, dynamic>>>(
-                  future: _getBudgets(),
-                  builder: (context, budgetSnapshot) {
-                    final budgets = budgetSnapshot.data ?? [];
-                    if (budgets.isEmpty) {
-                      return const Text(
-                        'Aucun budget défini pour le moment.', 
-                        style: TextStyle(color: Colors.grey, fontSize: 13),
-                      );
-                    }
-                    return Column(
-                      children: budgets.map((b) {
-                        final nom = b['nom'] ?? b['categorie'] ?? 'Sans nom';
-                        final limite = double.tryParse(b['limite']?.toString() ?? '0') ?? 0.0;
-                        final actuel = double.tryParse(b['actuel']?.toString() ?? '0') ?? 0.0;
-                        return _buildBudgetBar(nom, actuel, limite, Colors.orange);
-                      }).toList(),
-                    );
-                  },
-                ),
-                const SizedBox(height: 32),
-
-                // --- SECTION : OBJECTIFS D'ÉPARGNE ---
-                _buildSectionHeader("Objectifs d'épargne"),
-                const SizedBox(height: 16),
-                const Text(
-                  'Aucun objectif defini pour le moment.',
-                  style: TextStyle(color: Colors.grey,fontSize: 13),
-                ),
-                const SizedBox(height: 32),
-
-                // --- SECTION : RÉPARTITION DÉPENSES (PieChart) ---
-                _buildSectionHeader('Répartition dépenses'),
-                const Text('Ce mois - par catégorie', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                const SizedBox(height: 16),
-                if (totalDepenses == 0)
-                  const Text(
-                    'Aucune dépense enregistrée ce mois-ci.', 
-                    style: TextStyle(color: Colors.grey, fontSize: 13),
-                  )
-                else
+                  // --- LES 4 BOUTONS D'ACTION RAPIDE ---
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      SizedBox(
-                        width: 140,
-                        height: 140,
-                        child: PieChart(
-                          PieChartData(
-                            sectionsSpace: 4,
-                            centerSpaceRadius: 40,
-                            sections: _genererSectionsGraphique(transactions),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 20),
-                      Expanded(
-                        child: Column(
-                          children: _genererLegendeGraphique(transactions, monnaie),
-                        ),
-                      )
+                      _buildActionButton('Revenu', Icons.arrow_upward, Colors.green),
+                      _buildActionButton('Dépense', Icons.arrow_downward, Colors.red),
+                      _buildActionButton('Budget', Icons.account_balance_wallet, Colors.orange),
+                      _buildActionButton('Objectif', Icons.track_changes, Colors.purple),
                     ],
                   ),
-                const SizedBox(height: 32),
+                  const SizedBox(height: 24),
 
-                // --- SECTION : TRANSACTIONS RÉCENTES ---
-                _buildSectionHeader('Transactions récentes'),
-                const SizedBox(height: 16),
-                if (transactions.isEmpty)
-                  const Text(
-                    'Aucune transaction récente.', 
-                    style: TextStyle(color: Colors.grey, fontSize: 13),
-                  )
-                else
-                  Column(
-                    children: transactions.take(5).map((t) {
-                      final titre = t['titre'] ?? t['description'] ?? 'Transaction';
-                      final montant = double.tryParse(t['montant']?.toString() ?? '0') ?? 0.0;
-                      final type = t['type']?.toString().toLowerCase();
-                      
-                      final categoryData = t['categories'] as Map<String, dynamic>?;
-                      final String nomCategorie = categoryData?['nom'] ?? categoryData?['name'] ?? 'Général';
-                      final String textIcone = categoryData?['icon'] ?? '';
-                      
-                      final isRevenu = type == 'revenu';
-                      final affichageMontant = '${isRevenu ? "+" : "-"}${montant.toInt()} $monnaie';
-                      final couleurMontant = isRevenu ? Colors.green : Colors.red;
-                      final icone = isRevenu ? Icons.trending_up : _getIconFromString(textIcone);
-
-                      return _buildTransactionItem(titre, nomCategorie, affichageMontant, couleurMontant, icone);
-                    }).toList(),
+                  // --- SECTION : BUDGET DU MOIS ---
+                  _buildSectionHeader('Budget du mois'),
+                  const SizedBox(height: 12),
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _getBudgets(),
+                    builder: (context, budgetSnapshot) {
+                      final budgets = budgetSnapshot.data ?? [];
+                      if (budgets.isEmpty) {
+                        return const Text(
+                          'Aucun budget défini pour le moment.', 
+                          style: TextStyle(color: Colors.grey, fontSize: 13),
+                        );
+                      }
+                      return Column(
+                        children: budgets.map((b) {
+                          final nom = b['name'] ?? 'Sans nom';
+                          final limite = double.tryParse(b['amount']?.toString() ?? '0') ?? 0.0;
+                          return _buildBudgetBar(nom, 0, limite, Colors.orange);
+                        }).toList(),
+                      );
+                    },
                   ),
-                const SizedBox(height: 20),
-              ],
+                  const SizedBox(height: 24),
+
+                  // --- SECTION : OBJECTIFS D'ÉPARGNE ---
+                  _buildSectionHeader("Objectifs d'épargne"),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Aucun objectif defini pour le moment.',
+                    style: TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // --- SECTION : RÉPARTITION DÉPENSES (PieChart) ---
+                  _buildSectionHeader('Répartition dépenses'),
+                  const Text('Ce mois - par catégorie', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                  const SizedBox(height: 12),
+                  if (totalDepenses == 0)
+                    const Text(
+                      'Aucune dépense enregistrée ce mois-ci.', 
+                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                    )
+                  else
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 120,
+                          height: 120,
+                          child: PieChart(
+                            PieChartData(
+                              sectionsSpace: 4,
+                              centerSpaceRadius: 40,
+                              sections: _genererSectionsGraphique(transactions),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            children: _genererLegendeGraphique(transactions, monnaie),
+                          ),
+                        )
+                      ],
+                    ),
+                  const SizedBox(height: 24),
+
+                  // --- SECTION : TRANSACTIONS RÉCENTES ---
+                  _buildSectionHeader('Transactions récentes'),
+                  const SizedBox(height: 12),
+                  if (transactions.isEmpty)
+                    const Text(
+                      'Aucune transaction récente.', 
+                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                    )
+                  else
+                    Column(
+                      children: transactions.take(5).map((t) {
+                        final titre = t['description'] ?? 'Transaction';
+                        final montant = double.tryParse(t['amount']?.toString() ?? '0') ?? 0.0;
+                        final type = t['type']?.toString().toLowerCase();
+                        
+                        final categoryData = t['categories'] as Map<String, dynamic>?;
+                        final String nomCategorie = categoryData?['name'] ?? 'Général';
+                        final String textIcone = categoryData?['icon'] ?? '';
+                        
+                        final isRevenu = type == 'income';
+                        final affichageMontant = '${isRevenu ? "+" : "-"}${montant.toInt()} $monnaie';
+                        final couleurMontant = isRevenu ? Colors.green : Colors.red;
+                        final icone = isRevenu ? Icons.trending_up : _getIconFromString(textIcone);
+
+                        return _buildTransactionItem(titre, nomCategorie, affichageMontant, couleurMontant, icone);
+                      }).toList(),
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -340,9 +366,9 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (context, setPopupState) {
             return Padding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24, 
-                top: 24, 
-                left: 24, 
+                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                top: 24,
+                left: 24,
                 right: 24,
               ),
               child: Form(
@@ -352,12 +378,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Nouvelle catégorie', 
+                      'Nouvelle catégorie',
                       style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Créez une catégorie personnalisée pour vos dépenses.', 
+                      'Créez une catégorie personnalisée pour vos dépenses.',
                       style: TextStyle(fontSize: 14, color: Colors.grey),
                     ),
                     const SizedBox(height: 24),
@@ -367,11 +393,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       controller: nomCategorieController,
                       autofocus: true,
                       decoration: InputDecoration(
-                        hintText: 'Ex: Cadeaux, Santé...', 
-                        filled: true, 
-                        fillColor: const Color(0xFFF8FAFC), 
+                        hintText: 'Ex: Cadeaux, Santé...',
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12), 
+                          borderRadius: BorderRadius.circular(12),
                           borderSide: const BorderSide(color: Colors.black12),
                         ),
                       ),
@@ -380,10 +406,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 24),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3B82F6), 
-                        foregroundColor: Colors.white, 
-                        minimumSize: const Size(double.infinity, 52), 
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), 
+                        backgroundColor: const Color(0xFF3B82F6),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 52),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         elevation: 0,
                       ),
                       onPressed: isSaving ? null : () async {
@@ -392,8 +418,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         try {
                           final userId = _supabase.auth.currentUser?.id;
                           await _supabase.from('categories').insert({
-                            'nom': nomCategorieController.text.trim(), 
-                            'icon': 'shopping', 
+                            'name': nomCategorieController.text.trim(),
+                            'icon': 'shopping',
+                            'type': 'expense',
                             'user_id': userId,
                           });
                           if (context.mounted) {
@@ -401,7 +428,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Catégorie ajoutée avec succès !'), backgroundColor: Colors.green),
                             );
-                            setState(() {}); 
+                            setState(() {});
                           }
                         } catch (error) {
                           if (context.mounted) {
@@ -413,8 +440,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           setPopupState(() => isSaving = false);
                         }
                       },
-                      child: isSaving 
-                          ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) 
+                      child: isSaving
+                          ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                           : const Text('Enregistrer la catégorie', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
                   ],
@@ -426,29 +453,29 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
   }
+
   // ===========================================================================
   // --- MÉTHODES HELPER DE GRAPHES ET RESTRUCTURATION VISUELLE ---
   // ===========================================================================
   
-  /// Calcule et génère les portions de l'anneau graphique des dépenses
   List<PieChartSectionData> _genererSectionsGraphique(List<Map<String, dynamic>> transactions) {
     final Map<String, double> categoriesMap = {};
     
     for (final t in transactions) {
-      if (t['type']?.toString().toLowerCase() == 'depense') {
+      if (t['type']?.toString().toLowerCase() == 'expense') {
         final categoryData = t['categories'] as Map<String, dynamic>?;
-        final String cat = categoryData?['nom'] ?? categoryData?['name'] ?? 'Autre';
-        final double m = double.tryParse(t['montant']?.toString() ?? '0') ?? 0.0;
+        final String cat = categoryData?['name'] ?? 'Autre';
+        final double m = double.tryParse(t['amount']?.toString() ?? '0') ?? 0.0;
         categoriesMap[cat] = (categoriesMap[cat] ?? 0.0) + m;
       }
     }
     
     final List<Color> couleurs = [
-      Colors.blue, 
-      Colors.red, 
-      Colors.orange, 
-      Colors.indigo, 
-      Colors.brown, 
+      Colors.blue,
+      Colors.red,
+      Colors.orange,
+      Colors.indigo,
+      Colors.brown,
       Colors.purple
     ];
     int index = 0;
@@ -457,33 +484,32 @@ class _HomeScreenState extends State<HomeScreen> {
       final Color color = couleurs[index % couleurs.length];
       index++;
       return PieChartSectionData(
-        color: color, 
-        value: e.value, 
-        showTitle: false, 
+        color: color,
+        value: e.value,
+        showTitle: false,
         radius: 18,
       );
     }).toList();
   }
 
-  /// Génère la liste des légendes textuelles positionnées à côté du graphique
   List<Widget> _genererLegendeGraphique(List<Map<String, dynamic>> transactions, String monnaie) {
     final Map<String, double> categoriesMap = {};
     
     for (final t in transactions) {
-      if (t['type']?.toString().toLowerCase() == 'depense') {
+      if (t['type']?.toString().toLowerCase() == 'expense') {
         final categoryData = t['categories'] as Map<String, dynamic>?;
-        final String cat = categoryData?['nom'] ?? categoryData?['name'] ?? 'Autre';
-        final double m = double.tryParse(t['montant']?.toString() ?? '0') ?? 0.0;
+        final String cat = categoryData?['name'] ?? 'Autre';
+        final double m = double.tryParse(t['amount']?.toString() ?? '0') ?? 0.0;
         categoriesMap[cat] = (categoriesMap[cat] ?? 0.0) + m;
       }
     }
     
     final List<Color> couleurs = [
-      Colors.blue, 
-      Colors.red, 
-      Colors.orange, 
-      Colors.indigo, 
-      Colors.brown, 
+      Colors.blue,
+      Colors.red,
+      Colors.orange,
+      Colors.indigo,
+      Colors.brown,
       Colors.purple
     ];
     int index = 0;
@@ -495,23 +521,22 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
   }
 
-  /// Bloc d'information secondaire pour les Revenus et Dépenses sur la carte bleue
   Widget _buildSoldeInfo(String title, String amount, Color color, IconData icon) {
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.all(6), 
+          padding: const EdgeInsets.all(6),
           decoration: const BoxDecoration(
-            color: Colors.white24, 
+            color: Colors.white24,
             borderRadius: BorderRadius.all(Radius.circular(8)),
-          ), 
+          ),
           child: Icon(icon, size: 16, color: color),
         ),
         const SizedBox(width: 8),
         Column(
-          crossAxisAlignment: CrossAxisAlignment.start, 
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(color: Colors.white70, fontSize: 11)), 
+            Text(title, style: const TextStyle(color: Colors.white70, fontSize: 11)),
             Text(amount, style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.bold)),
           ],
         ),
@@ -519,54 +544,56 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Construit un des 4 boutons d'action rapide sous la carte principale
   Widget _buildActionButton(String label, IconData icon, Color color) {
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.all(14), 
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.12), 
-            borderRadius: const BorderRadius.all(Radius.circular(16)),
-          ), 
-          child: Icon(icon, color: color, size: 24),
+            color: color.withOpacity(0.12),
+            borderRadius: const BorderRadius.all(Radius.circular(14)),
+          ),
+          child: Icon(icon, color: color, size: 22),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(
-          label, 
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.black87),
+          label,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.black87),
         ),
       ],
     );
   }
 
-  /// Titre de section réutilisable équipé du bouton "Voir tout"
   Widget _buildSectionHeader(String title) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          title, 
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+          title,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
         ),
         TextButton(
-          onPressed: () {}, 
+          onPressed: () {},
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
           child: const Text(
-            'Voir tout', 
-            style: TextStyle(color: Color(0xFF3B82F6), fontWeight: FontWeight.bold),
+            'Voir tout',
+            style: TextStyle(color: Color(0xFF3B82F6), fontWeight: FontWeight.bold, fontSize: 13),
           ),
         ),
       ],
     );
   }
 
-  /// Dessine une jauge linéaire budgétaire d'une catégorie
   Widget _buildBudgetBar(String category, double current, double total, Color color) {
     double progress = total > 0 ? (current / total) : 0.0;
     if (progress > 1.0) progress = 1.0;
     
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14.0),
+      padding: const EdgeInsets.only(bottom: 12.0),
       child: Column(
         children: [
           Row(
@@ -575,27 +602,27 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(
                 children: [
                   Container(
-                    width: 8, 
-                    height: 8, 
+                    width: 8,
+                    height: 8,
                     decoration: BoxDecoration(color: color, shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 8),
-                  Text(category, style: const TextStyle(fontWeight: FontWeight.w500)),
+                  Text(category, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                 ],
               ),
               Text(
-                '${current.toInt()} / ${total.toInt()}', 
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                '${current.toInt()} / ${total.toInt()}',
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           ClipRRect(
-            borderRadius: const BorderRadius.all(Radius.circular(4)), 
+            borderRadius: const BorderRadius.all(Radius.circular(4)),
             child: LinearProgressIndicator(
-              value: progress, 
-              minHeight: 6, 
-              backgroundColor: Colors.black12, 
+              value: progress,
+              minHeight: 5,
+              backgroundColor: Colors.black12,
               valueColor: AlwaysStoppedAnimation<Color>(color),
             ),
           )
@@ -604,94 +631,61 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Épargne individuelle dotée de sa barre d'avancement bleue
-  Widget _buildEpargneItem(String title, double progress, String percent) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14.0),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: const BorderRadius.all(Radius.circular(4)), 
-                  child: LinearProgressIndicator(
-                    value: progress, 
-                    minHeight: 6, 
-                    backgroundColor: Colors.black12, 
-                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF3B82F6)),
-                  ),
-                )
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Text(percent, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black54)),
-        ],
-      ),
-    );
-  }
-
-  /// Indicateur textuel aligné lié au graphique circulaire
   Widget _buildGraphLegend(String title, String amount, Color color) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      padding: const EdgeInsets.symmetric(vertical: 3.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             children: [
               Container(
-                width: 10, 
-                height: 10, 
+                width: 10,
+                height: 10,
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ), 
-              const SizedBox(width: 8), 
-              Text(title, style: const TextStyle(fontSize: 13, color: Colors.black54)),
+              ),
+              const SizedBox(width: 8),
+              Text(title, style: const TextStyle(fontSize: 12, color: Colors.black54)),
             ],
           ),
           Text(
-            amount, 
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.black87),
+            amount,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black87),
           ),
         ],
       ),
     );
   }
 
-  /// Ligne d'historique formatée pour le rendu condensé d'une transaction unique
   Widget _buildTransactionItem(String title, String subtitle, String amount, Color color, IconData icon) {
     return Padding(
-      padding: const EdgeInsets.all(8.0),
+      padding: const EdgeInsets.symmetric(vertical: 6.0),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10), 
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.black26.withOpacity(0.04), 
+              color: Colors.black26.withOpacity(0.04),
               shape: BoxShape.circle,
-            ), 
-            child: Icon(icon, size: 20, color: Colors.black54),
+            ),
+            child: Icon(icon, size: 18, color: Colors.black54),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)), 
-                Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 11)),
               ],
             ),
           ),
           Text(
-            amount, 
-            style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 14),
+            amount,
+            style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 13),
           ),
         ],
       ),
     );
   }
-} // Fin finale et stricte de la classe _HomeScreenState
+}
