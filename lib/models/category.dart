@@ -1,18 +1,26 @@
 class Category {
-  final int id;
+  final String id;
   final String name;
   final String icon;
   final String type;
-  Category({required this.id,required this.name,required this.icon,required this.type});
-  factory Category.fromjson(Map<String, dynamic> json) {
+
+  Category({
+    required this.id,
+    required this.name,
+    required this.icon,
+    required this.type,
+  });
+
+  factory Category.fromJson(Map<String, dynamic> json) {
     return Category(
-      id: json['id'] as int,
+      id: json['id'] as String,
       name: json['name'] as String,
-      icon: json['icon'] as String? ??'help',
+      icon: json['icon'] as String? ?? 'help',
       type: json['type'] as String,
     );
-  } 
-  Map<String, dynamic> tojson() {
+  }
+
+  Map<String, dynamic> toJson() {
     return {
       'id': id,
       'name': name,
